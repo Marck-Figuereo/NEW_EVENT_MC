@@ -185,6 +185,35 @@ body {
 #view-bonus   { z-index: 40; }
 #view-result  { z-index: 50; }
 
+/* Localidad del visor: debajo del logo (x 25, y 18, alto ~167) y encima de la ruleta.
+   Solo con la pantalla principal; sin nombre no se muestra la capsula vacia. */
+#lugar-visor {
+    position: absolute;
+    left: 40px;
+    top: 192px;
+    max-width: 480px;
+    z-index: 11;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 18px 7px 12px;
+    border-radius: 10px;
+    background: rgba(6, 16, 32, .72);
+    border: 1px solid rgba(74, 168, 255, .45);
+    box-shadow: 0 0 14px rgba(74, 168, 255, .18);
+    font: 600 26px "Bahnschrift", "DIN Alternate", "Oswald", "Arial Narrow", Arial, sans-serif;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #eaf4ff;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .45s ease;
+}
+#stage:has(#view-table.is-active) #lugar-visor:has(.txt_lgr:not(:empty)) { opacity: 1; visibility: visible; }
+#lugar-visor svg   { flex: 0 0 auto; width: 24px; height: 24px; fill: #f0b445; }
+#lugar-visor label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
 /* Fondo compartido para JACKPOT y BONO.
    Es el MISMO storm_bg.mp4 que viene dentro de show-result-roulette. */
 #panel-bg {

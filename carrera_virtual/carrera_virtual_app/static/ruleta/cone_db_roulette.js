@@ -124,6 +124,7 @@ function aplicarConfiguracion(data) {
     localStorage.setItem('grupo',   (data.grupo || {}).id);
     localStorage.setItem('version', data.config_version);
     localStorage.setItem('lugar',   (data.lugar || {}).nombre);
+    document.querySelectorAll('.txt_lgr').forEach(e => { e.textContent = (data.lugar || {}).nombre || ''; });
 
     const gameUrl = data.config.game_url;
     if (gameUrl && gameUrl !== ls('url')) {

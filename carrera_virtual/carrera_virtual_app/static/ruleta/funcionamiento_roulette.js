@@ -2168,6 +2168,10 @@ async function main() {
 
     RouletteDB.testMode = TEST_MODE;
 
+    /* Localidad guardada; control_visor.js la actualiza cuando llega la configuracion */
+    const lugar = localStorage.getItem('lugar');   // puede quedar guardado como "undefined"
+    document.querySelectorAll('.txt_lgr').forEach(e => { e.textContent = ['undefined', 'null'].includes(lugar) ? '' : (lugar || ''); });
+
     /* Estado del visor antes de mostrar contenido: suspendido, revocado, juego o grupo nuevos.
        En la ruleta el juego se guarda en game_id_ruleta (no hace falta recargar). */
     if (!TEST_MODE && window.ControlVisor) {
