@@ -153,6 +153,13 @@ h1 {
     letter-spacing: 2px;
 }
 
+.terminal-code .code-expira {
+    margin: 8px 0 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.terminal-code .code-expira:empty { display: none; }
+
 .status {
     display: flex;
     align-items: center;

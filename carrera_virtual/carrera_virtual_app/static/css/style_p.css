@@ -622,7 +622,6 @@ img[id^="bns"]:not([src]) { visibility: hidden; }
   --vh-texto:  #ffffff;
   --vh-suave:  #ff9fa5;
   --vh-icono:  #ff7f88;
-  --vh-rojo:   #ff7070;   /* la cuota que MAS paga (el JS la marca en rojo); mas claro que el rojo puro para que no quede mas apagada que las blancas */
 
   /* marco 3D rojo: bisel por dentro (brillo arriba, sombra abajo), sin borde ni sombra por fuera */
   --vh-fondo-panel:
@@ -911,9 +910,11 @@ img[id^="bns"]:not([src]) { visibility: hidden; }
 /* "2º →" a la altura de las fichas de arriba, junto a la primera; "1º" encima de las fichas
    de la izquierda, con su flecha hacia abajo */
 #cuerpo.vh .vh-esquina span { position: absolute; display: flex; align-items: center; gap: 8px; }
-#cuerpo.vh .vh-esquina span:first-child { right: -62px; top: 50%; transform: translateY(-50%); }
-#cuerpo.vh .vh-esquina span:last-child { left: 0; right: 0; top: 16px; flex-direction: column; gap: 6px; }
-#cuerpo.vh .vh-esquina i { font-size: 22px; color: var(--vh-icono); }
+#cuerpo.vh .vh-esquina span:first-child { right: -53px; top: 50%; transform: translateY(-50%); gap: 5.5px; }
+#cuerpo.vh .vh-esquina span:last-child { left: 0; right: 0; top: 16px; flex-direction: column; gap: 0; }
+#cuerpo.vh .vh-esquina i { font-size: 18px; color: #fff; }
+/* Las dos flechas, del mismo tamano y a 6 px de su texto */
+#cuerpo.vh .vh-esquina span:last-child i { margin-top: -2px; }
 
 #cuerpo.vh .vh-cel {
   display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -929,9 +930,6 @@ img[id^="bns"]:not([src]) { visibility: hidden; }
     inset 0 1px 0 rgba(255, 160, 166, .30),
     inset 0 -2px 0 rgba(0, 0, 0, .45);
 }
-/* La que MAS paga va en rojo (el color lo pone cone_db_p.js en el estilo del elemento);
-   aqui solo se aclara ese rojo para que se lea igual de bien que las blancas */
-#cuerpo.vh .vh-cel[style*="rgb(255, 0, 0)"] { color: var(--vh-rojo) !important; }
 
 /* zona de cuotas hundida, con su marco */
 #cuerpo.vh [id="1-1"], #cuerpo.vh [id="2-1"], #cuerpo.vh [id="3-1"], #cuerpo.vh [id="4-1"], #cuerpo.vh [id="5-1"], #cuerpo.vh [id="6-1"] { border-left: 1px solid var(--vh-linea); }

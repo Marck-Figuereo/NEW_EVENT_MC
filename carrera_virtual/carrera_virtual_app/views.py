@@ -34,7 +34,7 @@ from carrera_virtual_app.helpers.display_api_client import (
 
 
 # Configuraciones de entorno
-version = "v7.6.0"
+version = "v7.7.0"
 
 # Unica conexion directa del navegador (tiempo real). Se inyecta en las plantillas.
 _WS_POR_DEFECTO = API_URL.replace('https://', 'wss://', 1).replace('http://', 'ws://', 1)
@@ -258,18 +258,27 @@ def configuration(request):
                 print(f"No se pudo iniciar el emparejamiento: {error}")
                 return _error('api_no_disponible', 'Falla temporal de la API.', 503)
 
-            activation_url = (
-                f"{ADMIN_FRONTEND_URL}/juegos-virtuales/displays/vinculacion?"
-                + urlencode({
-                    "pairing_code": data["pairing_code"]
-                })
-            )
+            # Vencimiento del intento pendiente (guia de vencimiento del codigo): el visor
+            # muestra la cuenta regresiva con estos datos y pide otro codigo al llegar a cero.
+            # status "active": se vinculo mientras se renovaba; el visor consulta el estado.
+            respuesta = {
+                "device_token": data.get("device_token"),
+                "pairing_code": data.get("pairing_code"),
+                "status":       data.get("status"),
+                "server_time":  data.get("server_time"),
+                "expires_at":   data.get("expires_at"),
+                "expires_in":   data.get("expires_in"),
+            }
 
-            return JsonResponse({
-                "device_token": data["device_token"],
-                "pairing_code": data["pairing_code"],
-                "qr_url": activation_url
-            })
+            if data.get("pairing_code"):
+                respuesta["qr_url"] = (
+                    f"{ADMIN_FRONTEND_URL}/juegos-virtuales/displays/vinculacion?"
+                    + urlencode({
+                        "pairing_code": data["pairing_code"]
+                    })
+                )
+
+            return JsonResponse(respuesta)
 
         if datos["realizar"] == "status_activacion":
 

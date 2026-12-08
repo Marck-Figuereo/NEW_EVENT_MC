@@ -44,6 +44,7 @@
       <div class="terminal-code">
         <small>Código de visor</small>
         <strong id="terminalCode"></strong>
+        <small id="codeExpira" class="code-expira"></small>
       </div>
 
       <div class="status" id="statusBox">
@@ -86,20 +87,74 @@
 
 var reconnectTimeout = null;
 
+// Vencimiento del codigo (guia: los pendientes vencen a los 10 minutos de crearse).
+// El contador es local; la API solo se consulta para el estado (cada 4 s) y para renovar.
+var fin_codigo   = null    // performance.now() en que vence el intento pendiente
+var reloj_codigo = null
+var renovando    = false   // una sola renovacion a la vez
+var intento      = 0       // las respuestas de un intento anterior se ignoran
+var espera_error = 2000    // espera progresiva ante red caida o 5xx
+
+const post_config = datos => fetch("/",{ method:"POST", body:JSON.stringify(datos), headers:{"X-CSRFToken":getCookie2('csrftoken'), "X-Requested-With":"XMLHttpRequest", 'Content-Type':'application/json'}})
+
+const detener_intento = () => {
+  clearInterval(reconnectTimeout); reconnectTimeout = null
+  clearInterval(reloj_codigo);     reloj_codigo = null
+  fin_codigo = null
+}
+
+const mostrar_estado = texto => $("#statusText").text(texto)
+
+// Segundos restantes: expires_in, o expires_at - server_time (no depende de la hora del equipo)
+const segundos_restantes = data => {
+  const seg = Number(data['expires_in'])
+  if (data['expires_in'] != null && Number.isFinite(seg)) return Math.max(0, seg)
+  const dif = (Date.parse(data['expires_at']) - Date.parse(data['server_time'])) / 1000
+  return Number.isFinite(dif) ? Math.max(0, dif) : null
+}
+
+const actualizar_vencimiento = data => {
+  const seg = segundos_restantes(data)
+  if (seg == null) return
+  fin_codigo = performance.now() + seg * 1000
+  pintar_contador()
+}
+
+const pintar_contador = () => {
+  if (fin_codigo == null) { $("#codeExpira").text(''); return }
+  const seg = Math.max(0, Math.ceil((fin_codigo - performance.now()) / 1000))
+  $("#codeExpira").text(`Vence en ${String(Math.floor(seg / 60)).padStart(2, '0')}:${String(seg % 60).padStart(2, '0')}`)
+  if (seg <= 0) renovar_codigo()
+}
+
 const peticion = async () => {
 
-
+    const yo = intento
     const datos_re = {'realizar':'status_activacion', "device_token": localStorage.getItem('dkg')};
-    
-    const response = await fetch("/",{ method:"POST", body:JSON.stringify(datos_re), headers:{"X-CSRFToken":getCookie2('csrftoken'), "X-Requested-With":"XMLHttpRequest", 'Content-Type':'application/json'}})
-    
-    const data = await response.json() 
-    
+
+    let response = null
+    try { response = await post_config(datos_re) } catch (error) { console.error("Estado de activacion no disponible:", error) }
+
+    if (yo !== intento) return false   // respuesta tardia de un intento anterior
+    if (!response) { mostrar_estado('Sin conexión con el servidor, reintentando...'); return false }
+
+    // Intento vencido o inexistente (404 display_pairing_unavailable): se pide otro codigo
+    if (response.status == 404) { renovar_codigo(); return false }
+    if (!response.ok) { mostrar_estado('Sin conexión con el servidor, reintentando...'); return false }
+
+    const data = await response.json()
+
     console.log(data)
 
-    if(data['config'] != null){ 
-      
-      clearInterval(reconnectTimeout)
+    mostrar_estado('Esperando configuración')
+
+    // Pendiente: se actualiza el vencimiento. Vinculado: expires_* llegan en null y no es vencimiento.
+    if (data['paired'] === false) actualizar_vencimiento(data)
+    if (data['paired'] === true)  { clearInterval(reloj_codigo); reloj_codigo = null; fin_codigo = null; pintar_contador() }
+
+    if(data['config'] != null){
+
+      detener_intento()
 
       localStorage.setItem('game_id', data['config']['games']) 
       localStorage.setItem('grupo', data['grupo']['id']) 
@@ -120,6 +175,56 @@ const peticion = async () => {
 
 }
 
+// Pide el codigo a /pairing/start/ (una sola vez por renovacion) y arranca contador y consultas
+const iniciar_intento = async () => {
+
+  const yo = ++intento
+  detener_intento()
+
+  let data = null
+  try {
+    const response = await post_config({'realizar' : 'activacion', 'device_token' : localStorage.getItem('dkg')})
+    data = response.ok ? await response.json() : null
+  } catch (error) { console.error("Error obteniendo datos de activación:", error) }
+
+  if (yo !== intento) return
+
+  // Red caida o 5xx: estado de conexion y reintento con espera progresiva (sin bucle de renovaciones)
+  if (!data || !data.device_token) {
+    console.error("Activacion no disponible:", data)
+    mostrar_estado('Sin conexión con el servidor, reintentando...')
+    setTimeout(() => { if (yo === intento) iniciar_intento() }, espera_error)
+    espera_error = Math.min(espera_error * 2, 60000)
+    return
+  }
+
+  espera_error = 2000
+  localStorage.setItem('dkg', data.device_token)
+
+  // Se vinculo mientras se renovaba: se consulta el estado y se sigue segun paired
+  if (data.status === 'active') {
+    if (!(await peticion())) reconnectTimeout = setInterval(peticion, 4000)
+    return
+  }
+
+  $("#terminalCode").text(data.pairing_code);
+  $("#qr_image").attr("src", generarQR(data.qr_url, "231-63-44", "255-255-255"));
+  $('body').css('opacity', 1);
+  mostrar_estado('Esperando configuración')
+
+  actualizar_vencimiento(data)
+  reloj_codigo     = setInterval(pintar_contador, 1000)
+  reconnectTimeout = setInterval(peticion, 4000)
+}
+
+// Contador en cero o estado 404: se detiene el intento anterior y se pide otro codigo
+const renovar_codigo = async () => {
+  if (renovando) return
+  renovando = true
+  console.log('Codigo de vinculacion vencido: se pide otro')
+  try { await iniciar_intento() } finally { renovando = false }
+}
+
  function generarQR(qrUrl, color = "231-63-44", bgcolor = "255-255-255") {
 
     return "https://api.qrserver.com/v1/create-qr-code/?" + new URLSearchParams({ size: "230x230", color: color, bgcolor: bgcolor, data: qrUrl }).toString();
@@ -138,33 +243,14 @@ $(document).ready(async () => {console.log(localStorage.getItem('url'));
     // Se recargo esta pantalla con un token guardado: si ese visor ya fue activado
     // mientras tanto, entra directo a su juego. (Antes redirigia a "/null".)
     if (localStorage.getItem('dkg') != null) {
-      try { if (await peticion()) return } catch (error) { console.error("Estado de activacion no disponible:", error) }
+      if (await peticion()) return
     }
 
-    // Sin activar: cada carga de esta pantalla genera un codigo y un token NUEVOS para la verificacion.
-    await fetch("/", { method: "POST", body:JSON.stringify({'realizar' : 'activacion'}), headers: { "X-CSRFToken": getCookie2("csrftoken") }
-    }).then(res => res.json()) .then(data => {
+    // Sin activar: se inicia o recupera el intento (con el token guardado, el servidor
+    // devuelve el mismo si sigue vigente o uno nuevo si vencio). Si la consulta anterior
+    // dio 404, la renovacion ya esta en curso.
+    if (!renovando) await iniciar_intento()
 
-        // Falla temporal de la API: no se guarda nada; se vuelve a intentar al recargar
-        if (!data || !data.device_token) { console.error("Activacion no disponible:", data); return }
-
-        $("#activation_id").text(data.device_token);
-        $("#terminalCode").text(data.pairing_code);
-        $("#qr_url").val(data.qr_url);
-
-        localStorage.setItem('dkg', data.device_token)
-        const qrSrc = generarQR(data.qr_url, "231-63-44", "255-255-255");
-
-        $("#qr_image").attr("src", qrSrc);
-
-        $('body').css('opacity', 1);
-
-
-    }).catch(error => console.error("Error obteniendo datos de activación:", error) )
-    
-
-    reconnectTimeout = setInterval(peticion, 4000);
-        
   }else window.location.href = "/" + url_guardada
 
 });
